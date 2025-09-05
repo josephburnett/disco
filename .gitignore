@@ -1,0 +1,48 @@
+# Binaries
+disco-cipher
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+
+# Test binary
+*.test
+
+# Output of the go coverage tool
+*.out
+
+# Go workspace file
+go.work
+
+# IDE and editor files
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS generated files
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+
+# Temporary files
+*.tmp
+*.temp
+
+# Test output files
+encrypted.txt
+decrypted.txt
+encrypted_cbc.txt
+decrypted_cbc.txt
+cbc_encrypted.txt
+cbc_decrypted.txt
+cbc_iv.txt
+
+# Claude Code settings (keep local but not shared)
+.claude/settings.local.json

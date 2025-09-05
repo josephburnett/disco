@@ -1,0 +1,20 @@
+This key page determines the final ordering of the cipher alphabet based on character frequency.
+
+EEEEEEEEE - E appears very frequently
+AAA - A appears less frequently  
+CCC - C moderate frequency
+HHHH - H appears often
+II - I less common
+NNNNN - N quite frequent
+F - F appears once
+GGG - G moderate
+OOOO - O appears several times
+DD - D twice
+KK - K twice  
+PPPP - P several times
+B - B once
+JJJ - J moderate
+LLLL - L frequent
+MMM - M moderate
+
+The character frequencies in this page will determine the substitution cipher ordering.

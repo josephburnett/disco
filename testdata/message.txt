@@ -1,0 +1,10 @@
+Hello World! This is a secret message that needs to be encrypted.
+
+The Cross-Page Entropy Cipher uses character frequency analysis from one page
+to determine the substitution ordering applied to plaintext.
+
+ABCDEFGHIJKLMNOP - All alphabet characters for testing
+Numbers like 123456 and symbols !@#$%^&*() remain unchanged.
+
+This demonstrates the cipher's ability to handle mixed content while
+maintaining the security of alphabetic substitution.

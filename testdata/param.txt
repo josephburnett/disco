@@ -1,0 +1,8 @@
+ABCDEFGHIJKLMNOP
+
+This is a parameter page that contains all sixteen characters of our cipher alphabet.
+The text can be anything as long as it includes every letter from A through P.
+Parameter pages are used to generate the basic cipher configuration.
+
+Additional content: FEDCBA HIJKLMNOP testing various combinations and frequencies.
+PONMLKJIHGFEDCBA - backwards alphabet for good measure.
