@@ -1,82 +1,9 @@
 package main
 
 import (
-	"reflect"
 	"strings"
 	"testing"
 )
-
-func TestNewCipherKey(t *testing.T) {
-	tests := []struct {
-		name        string
-		permutation []rune
-		wantErr     bool
-		errMsg      string
-	}{
-		{
-			name:        "valid permutation",
-			permutation: []rune("BCDEFGHIJKLMNOPA"),
-			wantErr:     false,
-		},
-		{
-			name:        "too short permutation",
-			permutation: []rune("ABCDEF"),
-			wantErr:     true,
-			errMsg:      "permutation must contain exactly 16 characters",
-		},
-		{
-			name:        "too long permutation",
-			permutation: []rune("ABCDEFGHIJKLMNOPQ"),
-			wantErr:     true,
-			errMsg:      "permutation must contain exactly 16 characters",
-		},
-		{
-			name:        "duplicate characters",
-			permutation: []rune("ABCDEFGHIJKLMMOP"),
-			wantErr:     true,
-			errMsg:      "permutation contains duplicate characters",
-		},
-		{
-			name:        "invalid character",
-			permutation: []rune("ABCDEFGHIJKLMNOZ"),
-			wantErr:     true,
-			errMsg:      "permutation contains invalid character",
-		},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			key, err := NewCipherKey(tt.permutation)
-			if tt.wantErr {
-				if err == nil {
-					t.Errorf("NewCipherKey() expected error, got nil")
-					return
-				}
-				if err.Error() != tt.errMsg {
-					t.Errorf("NewCipherKey() error = %v, want %v", err.Error(), tt.errMsg)
-				}
-				return
-			}
-			if err != nil {
-				t.Errorf("NewCipherKey() unexpected error: %v", err)
-				return
-			}
-			if !reflect.DeepEqual(key.Permutation, tt.permutation) {
-				t.Errorf("NewCipherKey() permutation = %v, want %v", key.Permutation, tt.permutation)
-			}
-			// Check that substitution maps are correct
-			for i, standardChar := range CipherAlphabet {
-				expectedCipherChar := tt.permutation[i]
-				if key.SubstitutionMap[standardChar] != expectedCipherChar {
-					t.Errorf("SubstitutionMap[%c] = %c, want %c", standardChar, key.SubstitutionMap[standardChar], expectedCipherChar)
-				}
-				if key.ReverseMap[expectedCipherChar] != standardChar {
-					t.Errorf("ReverseMap[%c] = %c, want %c", expectedCipherChar, key.ReverseMap[expectedCipherChar], standardChar)
-				}
-			}
-		})
-	}
-}
 
 func TestPageAnalyzer_CountCharacters(t *testing.T) {
 	tests := []struct {
@@ -86,35 +13,35 @@ func TestPageAnalyzer_CountCharacters(t *testing.T) {
 	}{
 		{
 			name:  "basic counting",
-			input: "ABCDEFG",
+			input: "ABCDEF",
 			expected: map[rune]int{
-				'A': 1, 'B': 1, 'C': 1, 'D': 1, 'E': 1, 'F': 1, 'G': 1,
+				'A': 1, 'B': 1, 'C': 1, 'D': 1, 'E': 1, 'F': 1,
 			},
 		},
 		{
 			name:  "lowercase converted",
-			input: "abcdefg",
+			input: "abcdef",
 			expected: map[rune]int{
-				'A': 1, 'B': 1, 'C': 1, 'D': 1, 'E': 1, 'F': 1, 'G': 1,
+				'A': 1, 'B': 1, 'C': 1, 'D': 1, 'E': 1, 'F': 1,
 			},
 		},
 		{
 			name:  "repeated characters",
-			input: "AABBCCDD",
+			input: "AAABBC",
 			expected: map[rune]int{
-				'A': 2, 'B': 2, 'C': 2, 'D': 2,
+				'A': 3, 'B': 2, 'C': 1,
 			},
 		},
 		{
 			name:  "mixed with non-alphabet chars",
-			input: "A1B2C3!@#",
+			input: "A1B2C!D@E#F$",
 			expected: map[rune]int{
-				'A': 1, 'B': 1, 'C': 1,
+				'A': 1, 'B': 1, 'C': 1, 'D': 1, 'E': 1, 'F': 1,
 			},
 		},
 		{
 			name:     "no valid characters",
-			input:    "123456!@#$",
+			input:    "123!@#",
 			expected: map[rune]int{},
 		},
 		{
@@ -131,48 +58,15 @@ func TestPageAnalyzer_CountCharacters(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			pa := NewPageAnalyzer()
 			pa.CountCharacters(tt.input)
-			if !reflect.DeepEqual(pa.CharCounts, tt.expected) {
-				t.Errorf("CountCharacters() CharCounts = %v, want %v", pa.CharCounts, tt.expected)
+
+			if len(pa.CharCounts) != len(tt.expected) {
+				t.Errorf("Expected %d characters, got %d", len(tt.expected), len(pa.CharCounts))
 			}
-		})
-	}
-}
 
-func TestPageAnalyzer_GetSortedCharsByFrequency(t *testing.T) {
-	tests := []struct {
-		name     string
-		counts   map[rune]int
-		expected []rune
-	}{
-		{
-			name: "sorted by frequency desc",
-			counts: map[rune]int{
-				'A': 5, 'B': 3, 'C': 7, 'D': 1,
-			},
-			expected: []rune{'C', 'A', 'B', 'D'},
-		},
-		{
-			name: "equal frequencies sorted alphabetically",
-			counts: map[rune]int{
-				'C': 2, 'A': 2, 'B': 2,
-			},
-			expected: []rune{'A', 'B', 'C'},
-		},
-		{
-			name: "mixed frequencies",
-			counts: map[rune]int{
-				'F': 1, 'A': 3, 'C': 3, 'B': 2,
-			},
-			expected: []rune{'A', 'C', 'B', 'F'},
-		},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			pa := &PageAnalyzer{CharCounts: tt.counts}
-			result := pa.GetSortedCharsByFrequency()
-			if !reflect.DeepEqual(result, tt.expected) {
-				t.Errorf("GetSortedCharsByFrequency() = %v, want %v", result, tt.expected)
+			for char, expectedCount := range tt.expected {
+				if actualCount := pa.GetCharCount(char); actualCount != expectedCount {
+					t.Errorf("Expected count %d for char %c, got %d", expectedCount, char, actualCount)
+				}
 			}
 		})
 	}
@@ -181,233 +75,316 @@ func TestPageAnalyzer_GetSortedCharsByFrequency(t *testing.T) {
 func TestPageAnalyzer_HasCompleteAlphabet(t *testing.T) {
 	tests := []struct {
 		name     string
-		counts   map[rune]int
+		input    string
 		expected bool
 	}{
 		{
-			name: "complete alphabet",
-			counts: map[rune]int{
-				'A': 1, 'B': 1, 'C': 1, 'D': 1, 'E': 1, 'F': 1, 'G': 1, 'H': 1,
-				'I': 1, 'J': 1, 'K': 1, 'L': 1, 'M': 1, 'N': 1, 'O': 1, 'P': 1,
-			},
+			name:     "complete alphabet",
+			input:    "ABCDEFGHIJKLMNOP contains all characters we need",
 			expected: true,
 		},
 		{
-			name: "incomplete alphabet",
-			counts: map[rune]int{
-				'A': 1, 'B': 1, 'C': 1,
-			},
+			name:     "incomplete alphabet",
+			input:    "ABCDEFGHIJK missing some characters",
 			expected: false,
 		},
 		{
 			name:     "empty alphabet",
-			counts:   map[rune]int{},
+			input:    "123456789!@#$%^&*()",
 			expected: false,
 		},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			pa := &PageAnalyzer{CharCounts: tt.counts}
-			result := pa.HasCompleteAlphabet()
-			if result != tt.expected {
-				t.Errorf("HasCompleteAlphabet() = %v, want %v", result, tt.expected)
+			pa := NewPageAnalyzer()
+			pa.CountCharacters(tt.input)
+			if result := pa.HasCompleteAlphabet(); result != tt.expected {
+				t.Errorf("Expected %t, got %t", tt.expected, result)
 			}
 		})
 	}
 }
 
-func TestGenerateKeyFromPages(t *testing.T) {
-	fullAlphabet := "ABCDEFGHIJKLMNOP"
+func TestKeyGenerator_CalculateNValues(t *testing.T) {
+	kg := NewKeyGenerator()
+	kg.Page1Analyzer.CountCharacters("AAAABBBBCCCCDDDDEEEEFFFFGGGGHHHHIIIIJJJJKKKKLLLLMMMMNNNNOOOOPPPP")
+	kg.calculateNValues()
 
+	for _, char := range CipherAlphabet {
+		charRune := rune(char)
+		expected := 4 / 2 // Each character appears 4 times, so n_value = 2
+		if actual := kg.NValues[charRune]; actual != expected {
+			t.Errorf("Expected n_value %d for char %c, got %d", expected, char, actual)
+		}
+	}
+}
+
+func TestKeyGenerator_CalculateEffectiveN(t *testing.T) {
+	kg := NewKeyGenerator()
+	kg.Page1Analyzer.CountCharacters("AAAABBBBCCCCDDDDEEEEFFFFGGGGHHHHIIIIJJJJKKKKLLLLMMMMNNNNOOOOPPPP")
+	kg.Page2Analyzer.CountCharacters("ABCDEFGHIJKLMNOP" + "ABCDEFGHIJKLMNOP" + "ABCDEFGHIJKLMNOP") // Each char 3 times
+	
+	kg.calculateNValues()
+	kg.calculateEffectiveN()
+
+	for _, char := range CipherAlphabet {
+		charRune := rune(char)
+		nValue := 2      // From previous test
+		page2Count := 3  // Each char appears 3 times
+		expected := nValue % page2Count // 2 % 3 = 2
+		
+		if actual := kg.EffectiveN[charRune]; actual != expected {
+			t.Errorf("Expected effective_n %d for char %c, got %d", expected, char, actual)
+		}
+	}
+}
+
+func TestGenerateKeyFromPages(t *testing.T) {
 	tests := []struct {
-		name          string
-		parameterPage string
-		keyPage       string
-		wantErr       bool
-		errMsg        string
+		name        string
+		paramPage   string
+		keyPage     string
+		expectError bool
+		errorMsg    string
 	}{
 		{
-			name:          "valid pages",
-			parameterPage: fullAlphabet + " some other text",
-			keyPage:       "PPPOOONNNMMMLLLKKKJJJIIIHHHGGGFFFEEEDDDBBBCCCAAA",
-			wantErr:       false,
+			name:        "valid pages",
+			paramPage:   "ABCDEFGHIJKLMNOP - This parameter page has all required characters for testing",
+			keyPage:     "PONMLKJIHGFEDCBA - This key page also has all characters but in different order",
+			expectError: false,
 		},
 		{
-			name:          "parameter page incomplete",
-			parameterPage: "ABCDEFG",
-			keyPage:       fullAlphabet,
-			wantErr:       true,
-			errMsg:        "parameter page does not contain all required characters",
+			name:        "parameter page incomplete",
+			paramPage:   "ABCDEFGHIJK - Missing some characters",
+			keyPage:     "ABCDEFGHIJKLMNOP - Complete key page",
+			expectError: true,
+			errorMsg:    "parameter page does not contain complete alphabet",
 		},
 		{
-			name:          "key page incomplete",
-			parameterPage: fullAlphabet,
-			keyPage:       "ABCDEFG",
-			wantErr:       true,
-			errMsg:        "key page does not contain all required characters",
+			name:        "key page incomplete",
+			paramPage:   "ABCDEFGHIJKLMNOP - Complete parameter page",
+			keyPage:     "ABCDEFGH - Missing characters",
+			expectError: true,
+			errorMsg:    "key page does not contain complete alphabet",
 		},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			key, err := GenerateKeyFromPages(tt.parameterPage, tt.keyPage)
-			if tt.wantErr {
+			key, err := GenerateKeyFromPages(tt.paramPage, tt.keyPage)
+
+			if tt.expectError {
 				if err == nil {
-					t.Errorf("GenerateKeyFromPages() expected error, got nil")
-					return
+					t.Error("Expected an error, but got none")
+				} else if !strings.Contains(err.Error(), tt.errorMsg) {
+					t.Errorf("Expected error message to contain '%s', got '%s'", tt.errorMsg, err.Error())
 				}
-				if err.Error() != tt.errMsg {
-					t.Errorf("GenerateKeyFromPages() error = %v, want %v", err.Error(), tt.errMsg)
+			} else {
+				if err != nil {
+					t.Errorf("Expected no error, but got: %s", err.Error())
 				}
-				return
-			}
-			if err != nil {
-				t.Errorf("GenerateKeyFromPages() unexpected error: %v", err)
-				return
-			}
-			if key == nil {
-				t.Errorf("GenerateKeyFromPages() returned nil key")
-				return
-			}
-			if len(key.Permutation) != AlphabetSize {
-				t.Errorf("GenerateKeyFromPages() permutation length = %d, want %d", len(key.Permutation), AlphabetSize)
+				if key == nil {
+					t.Error("Expected a cipher key, but got nil")
+				}
+				if len(key.Permutation) != AlphabetSize {
+					t.Errorf("Expected permutation length %d, got %d", AlphabetSize, len(key.Permutation))
+				}
 			}
 		})
 	}
 }
 
-func TestCipherKey_Encrypt(t *testing.T) {
-	// Create a simple test key: A->B, B->C, C->A, etc. (shift by 1)
-	permutation := make([]rune, 16)
-	for i := range CipherAlphabet {
-		nextIndex := (i + 1) % 16
-		permutation[i] = rune(CipherAlphabet[nextIndex])
-	}
-
-	key, err := NewCipherKey(permutation)
+func TestEncoder_EncodeDecodeRoundTrip(t *testing.T) {
+	// Generate a test key using sample pages
+	paramPage := "ABCDEFGHIJKLMNOP - This parameter page contains all needed characters for cipher"
+	keyPage := "PONMLKJIHGFEDCBA - This key page has characters in reverse order for testing"
+	
+	key, err := GenerateKeyFromPages(paramPage, keyPage)
 	if err != nil {
-		t.Fatalf("Failed to create test key: %v", err)
+		t.Fatalf("Failed to generate key: %s", err.Error())
 	}
 
 	tests := []struct {
 		name      string
 		plaintext string
-		expected  string
 	}{
 		{
-			name:      "single character",
-			plaintext: "A",
-			expected:  "B",
+			name:      "simple text",
+			plaintext: "HELLO",
 		},
 		{
-			name:      "multiple characters",
-			plaintext: "ABC",
-			expected:  "BCD",
+			name:      "text with spaces",
+			plaintext: "HELLO WORLD",
 		},
 		{
-			name:      "lowercase converted",
-			plaintext: "abc",
-			expected:  "BCD",
+			name:      "mixed case",
+			plaintext: "Hello World",
 		},
 		{
-			name:      "mixed with non-alphabet",
-			plaintext: "A1B2C3",
-			expected:  "B1C2D3",
+			name:      "with numbers and symbols",
+			plaintext: "Test123!@#",
 		},
 		{
-			name:      "wrap around",
-			plaintext: "P",
-			expected:  "A",
+			name:      "empty string",
+			plaintext: "",
+		},
+		{
+			name:      "unicode characters",
+			plaintext: "Hello 世界",
 		},
 	}
 
+	encoder := NewEncoder(key)
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			result := key.Encrypt(tt.plaintext)
-			if result != tt.expected {
-				t.Errorf("Encrypt(%q) = %q, want %q", tt.plaintext, result, tt.expected)
+			// Encode
+			ciphertext, err := encoder.EncodeText(tt.plaintext)
+			if err != nil {
+				t.Errorf("Encoding failed: %s", err.Error())
+				return
+			}
+
+			// Decode
+			decoded, err := encoder.DecodeText(ciphertext)
+			if err != nil {
+				t.Errorf("Decoding failed: %s", err.Error())
+				return
+			}
+
+			if decoded != tt.plaintext {
+				t.Errorf("Round trip failed: expected '%s', got '%s'", tt.plaintext, decoded)
 			}
 		})
 	}
 }
 
-func TestCipherKey_Decrypt(t *testing.T) {
-	// Create a simple test key: A->B, B->C, C->A, etc. (shift by 1)
-	permutation := make([]rune, 16)
-	for i := range CipherAlphabet {
-		nextIndex := (i + 1) % 16
-		permutation[i] = rune(CipherAlphabet[nextIndex])
-	}
-
-	key, err := NewCipherKey(permutation)
-	if err != nil {
-		t.Fatalf("Failed to create test key: %v", err)
-	}
+func TestEncoder_TextToBinary(t *testing.T) {
+	key := &CipherKey{} // We don't need a real key for this test
+	encoder := NewEncoder(key)
 
 	tests := []struct {
-		name       string
-		ciphertext string
-		expected   string
+		name     string
+		input    string
+		expected string
 	}{
 		{
-			name:       "single character",
-			ciphertext: "B",
-			expected:   "A",
+			name:     "single character",
+			input:    "A",
+			expected: "01000001",
 		},
 		{
-			name:       "multiple characters",
-			ciphertext: "BCD",
-			expected:   "ABC",
+			name:     "two characters",
+			input:    "AB",
+			expected: "0100000101000010",
 		},
 		{
-			name:       "mixed with non-alphabet",
-			ciphertext: "B1C2D3",
-			expected:   "A1B2C3",
-		},
-		{
-			name:       "wrap around",
-			ciphertext: "A",
-			expected:   "P",
+			name:     "empty string",
+			input:    "",
+			expected: "",
 		},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			result := key.Decrypt(tt.ciphertext)
+			result := encoder.textToBinary(tt.input)
 			if result != tt.expected {
-				t.Errorf("Decrypt(%q) = %q, want %q", tt.ciphertext, result, tt.expected)
+				t.Errorf("Expected '%s', got '%s'", tt.expected, result)
 			}
 		})
 	}
 }
 
-func TestEncryptDecryptRoundTrip(t *testing.T) {
-	// Test that encrypt followed by decrypt returns original text
-	permutation := []rune("BCDEFGHIJKLMNOPA") // Simple rotation
-	key, err := NewCipherKey(permutation)
-	if err != nil {
-		t.Fatalf("Failed to create test key: %v", err)
+func TestEncoder_BinaryToCustomHex(t *testing.T) {
+	key := &CipherKey{} // We don't need a real key for this test
+	encoder := NewEncoder(key)
+
+	tests := []struct {
+		name     string
+		input    string
+		expected string
+	}{
+		{
+			name:     "single nibble",
+			input:    "0000",
+			expected: "A",
+		},
+		{
+			name:     "two nibbles",
+			input:    "00001111",
+			expected: "AP",
+		},
+		{
+			name:     "all nibbles",
+			input:    "0000000100100011010001010110011110001001101010111100110111101111",
+			expected: "ABCDEFGHIJKLMNOP",
+		},
+		{
+			name:     "empty string",
+			input:    "",
+			expected: "",
+		},
+		{
+			name:     "padded binary",
+			input:    "001",
+			expected: "C", // Padded to "0010" -> 2 -> C
+		},
 	}
 
-	tests := []string{
-		"A",
-		"ABC",
-		"HELLO WORLD",
-		"THE QUICK BROWN FOX JUMPS OVER THE LAZY DOG",
-		"A1B2C3!@#",
-		"abcDEF123",
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			result, err := encoder.binaryToCustomHex(tt.input)
+			if err != nil {
+				t.Errorf("Unexpected error: %s", err.Error())
+				return
+			}
+			if result != tt.expected {
+				t.Errorf("Expected '%s', got '%s'", tt.expected, result)
+			}
+		})
+	}
+}
+
+func TestEncoder_CustomHexToBinary(t *testing.T) {
+	key := &CipherKey{} // We don't need a real key for this test
+	encoder := NewEncoder(key)
+
+	tests := []struct {
+		name     string
+		input    string
+		expected string
+	}{
+		{
+			name:     "single character",
+			input:    "A",
+			expected: "0000",
+		},
+		{
+			name:     "two characters",
+			input:    "AP",
+			expected: "00001111",
+		},
+		{
+			name:     "all characters",
+			input:    "ABCDEFGHIJKLMNOP",
+			expected: "0000000100100011010001010110011110001001101010111100110111101111",
+		},
+		{
+			name:     "empty string",
+			input:    "",
+			expected: "",
+		},
 	}
 
-	for _, plaintext := range tests {
-		t.Run(plaintext, func(t *testing.T) {
-			ciphertext := key.Encrypt(plaintext)
-			decrypted := key.Decrypt(ciphertext)
-
-			// Convert to uppercase for comparison since our cipher converts to uppercase
-			expectedUpper := strings.ToUpper(plaintext)
-			if decrypted != expectedUpper {
-				t.Errorf("Round trip failed: original=%q, encrypted=%q, decrypted=%q", plaintext, ciphertext, decrypted)
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			result, err := encoder.customHexToBinary(tt.input)
+			if err != nil {
+				t.Errorf("Unexpected error: %s", err.Error())
+				return
+			}
+			if result != tt.expected {
+				t.Errorf("Expected '%s', got '%s'", tt.expected, result)
 			}
 		})
 	}

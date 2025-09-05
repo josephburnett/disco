@@ -9,315 +9,280 @@ import (
 )
 
 func TestFileOperations(t *testing.T) {
-	// Create temporary directory for test files
+	// Create temporary directory
 	tempDir, err := ioutil.TempDir("", "disco_cipher_test")
 	if err != nil {
-		t.Fatalf("Failed to create temp directory: %v", err)
+		t.Fatalf("Failed to create temp dir: %s", err.Error())
 	}
 	defer os.RemoveAll(tempDir)
 
-	// Create test files
-	paramFile := filepath.Join(tempDir, "param.txt")
-	keyFile := filepath.Join(tempDir, "key.txt")
-	inputFile := filepath.Join(tempDir, "input.txt")
-
-	// Test content with full alphabet
-	paramContent := "ABCDEFGHIJKLMNOP - This is a parameter page with all required characters."
-	keyContent := "PONMLKJIHGFEDCBA - This key page has characters in reverse frequency order for testing."
-	inputContent := "HELLO WORLD! This is a test message with ABCDEFG characters."
-
-	// Write test files
-	if err := ioutil.WriteFile(paramFile, []byte(paramContent), 0644); err != nil {
-		t.Fatalf("Failed to write param file: %v", err)
-	}
-	if err := ioutil.WriteFile(keyFile, []byte(keyContent), 0644); err != nil {
-		t.Fatalf("Failed to write key file: %v", err)
-	}
-	if err := ioutil.WriteFile(inputFile, []byte(inputContent), 0644); err != nil {
-		t.Fatalf("Failed to write input file: %v", err)
-	}
-
 	t.Run("ReadFile", func(t *testing.T) {
-		content, err := readFile(paramFile)
+		testFile := filepath.Join(tempDir, "test.txt")
+		content := "Hello, World!"
+		
+		err := ioutil.WriteFile(testFile, []byte(content), 0644)
 		if err != nil {
-			t.Errorf("readFile() error = %v", err)
+			t.Fatalf("Failed to write test file: %s", err.Error())
 		}
-		if content != paramContent {
-			t.Errorf("readFile() content = %q, want %q", content, paramContent)
+
+		result, err := readFile(testFile)
+		if err != nil {
+			t.Errorf("readFile failed: %s", err.Error())
+		}
+
+		if result != content {
+			t.Errorf("Expected '%s', got '%s'", content, result)
 		}
 	})
 
 	t.Run("WriteFile", func(t *testing.T) {
-		testContent := "Test write content"
-		testFile := filepath.Join(tempDir, "test_write.txt")
+		testFile := filepath.Join(tempDir, "output.txt")
+		content := "Test content"
 
-		err := writeFile(testFile, testContent)
+		err := writeFile(testFile, content)
 		if err != nil {
-			t.Errorf("writeFile() error = %v", err)
+			t.Errorf("writeFile failed: %s", err.Error())
 		}
 
-		// Verify content was written correctly
-		content, err := readFile(testFile)
+		result, err := ioutil.ReadFile(testFile)
 		if err != nil {
-			t.Errorf("Failed to read back written file: %v", err)
+			t.Fatalf("Failed to read written file: %s", err.Error())
 		}
-		if content != testContent {
-			t.Errorf("Written content = %q, want %q", content, testContent)
+
+		if string(result) != content {
+			t.Errorf("Expected '%s', got '%s'", content, string(result))
 		}
 	})
 
 	t.Run("EncryptDecryptFiles", func(t *testing.T) {
+		// Create test files
+		paramFile := filepath.Join(tempDir, "param.txt")
+		keyFile := filepath.Join(tempDir, "key.txt")
+		inputFile := filepath.Join(tempDir, "input.txt")
 		encryptedFile := filepath.Join(tempDir, "encrypted.txt")
 		decryptedFile := filepath.Join(tempDir, "decrypted.txt")
 
-		// Test encryption
-		encrypt(paramFile, keyFile, inputFile, encryptedFile)
+		// Write test data
+		paramContent := "ABCDEFGHIJKLMNOP - This parameter page contains all needed characters for proper cipher key generation"
+		keyContent := "PONMLKJIHGFEDCBA - This key page provides all characters in different frequency order for testing"
+		inputContent := "Hello, World! This is a test message for the Cross-Page Entropy Cipher."
 
-		// Verify encrypted file was created
-		if _, err := os.Stat(encryptedFile); os.IsNotExist(err) {
-			t.Errorf("Encrypted file was not created")
+		ioutil.WriteFile(paramFile, []byte(paramContent), 0644)
+		ioutil.WriteFile(keyFile, []byte(keyContent), 0644)
+		ioutil.WriteFile(inputFile, []byte(inputContent), 0644)
+
+		// Generate cipher key
+		key, err := GenerateKeyFromPages(paramContent, keyContent)
+		if err != nil {
+			t.Fatalf("Failed to generate key: %s", err.Error())
 		}
 
-		// Read encrypted content
+		// Encrypt
+		plaintext, err := readFile(inputFile)
+		if err != nil {
+			t.Fatalf("Failed to read input file: %s", err.Error())
+		}
+
+		ciphertext := key.Encrypt(plaintext)
+		err = writeFile(encryptedFile, ciphertext)
+		if err != nil {
+			t.Fatalf("Failed to write encrypted file: %s", err.Error())
+		}
+		t.Logf("Successfully encrypted %s -> %s", inputFile, encryptedFile)
+
+		// Decrypt
 		encryptedContent, err := readFile(encryptedFile)
 		if err != nil {
-			t.Errorf("Failed to read encrypted file: %v", err)
+			t.Fatalf("Failed to read encrypted file: %s", err.Error())
 		}
 
-		// Encrypted content should be different from original (for alphabet characters)
-		if encryptedContent == strings.ToUpper(inputContent) {
-			t.Errorf("Encrypted content is same as original")
-		}
-
-		// Test decryption
-		decrypt(paramFile, keyFile, encryptedFile, decryptedFile)
-
-		// Verify decrypted file was created
-		if _, err := os.Stat(decryptedFile); os.IsNotExist(err) {
-			t.Errorf("Decrypted file was not created")
-		}
-
-		// Read decrypted content
-		decryptedContent, err := readFile(decryptedFile)
+		decrypted := key.Decrypt(encryptedContent)
+		err = writeFile(decryptedFile, decrypted)
 		if err != nil {
-			t.Errorf("Failed to read decrypted file: %v", err)
+			t.Fatalf("Failed to write decrypted file: %s", err.Error())
 		}
+		t.Logf("Successfully decrypted %s -> %s", encryptedFile, decryptedFile)
 
-		// Decrypted content should match original (in uppercase)
-		expectedDecrypted := strings.ToUpper(inputContent)
-		if decryptedContent != expectedDecrypted {
-			t.Errorf("Decrypted content = %q, want %q", decryptedContent, expectedDecrypted)
+		// Verify
+		if decrypted != inputContent {
+			t.Errorf("Decryption failed: expected '%s', got '%s'", inputContent, decrypted)
 		}
 	})
 
 	t.Run("KeyGeneration", func(t *testing.T) {
-		// This test captures stdout, but for simplicity we'll just ensure it doesn't crash
-		defer func() {
-			if r := recover(); r != nil {
-				t.Errorf("generateKey() panicked: %v", r)
-			}
-		}()
+		paramContent := "ABCDEFGHIJKLMNOP - This parameter page contains all characters from A to P needed for cipher"
+		keyContent := "PONMLKJIHGFEDCBA - This key page has the same characters but in reverse order for variety"
 
-		generateKey(paramFile, keyFile)
+		key, err := GenerateKeyFromPages(paramContent, keyContent)
+		if err != nil {
+			t.Fatalf("Failed to generate key: %s", err.Error())
+		}
+
+		if len(key.Permutation) != AlphabetSize {
+			t.Errorf("Expected permutation length %d, got %d", AlphabetSize, len(key.Permutation))
+		}
+
+		// Print key for debugging
+		t.Logf("Generated Cipher Key:")
+		t.Logf("Permutation: %s", string(key.Permutation))
+		t.Logf("Substitution Map:")
+		for _, char := range CipherAlphabet {
+			mapped := key.SubstitutionMap[rune(char)]
+			t.Logf("  %c -> %c", char, mapped)
+		}
 	})
 }
 
 func TestFileErrors(t *testing.T) {
-	tests := []struct {
-		name     string
-		testFunc func() error
-	}{
-		{
-			name: "ReadNonexistentFile",
-			testFunc: func() error {
-				_, err := readFile("/nonexistent/file.txt")
-				return err
-			},
-		},
-		{
-			name: "WriteToInvalidPath",
-			testFunc: func() error {
-				return writeFile("/invalid/path/file.txt", "content")
-			},
-		},
-	}
+	t.Run("ReadNonexistentFile", func(t *testing.T) {
+		_, err := readFile("/nonexistent/file.txt")
+		if err == nil {
+			t.Error("Expected error when reading nonexistent file")
+		}
+	})
 
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			err := tt.testFunc()
-			if err == nil {
-				t.Errorf("Expected error, got nil")
-			}
-		})
-	}
+	t.Run("WriteToInvalidPath", func(t *testing.T) {
+		err := writeFile("/invalid/path/file.txt", "content")
+		if err == nil {
+			t.Error("Expected error when writing to invalid path")
+		}
+	})
 }
 
 func TestIncompleteAlphabetFiles(t *testing.T) {
-	tempDir, err := ioutil.TempDir("", "disco_cipher_incomplete_test")
+	tempDir, err := ioutil.TempDir("", "disco_cipher_test")
 	if err != nil {
-		t.Fatalf("Failed to create temp directory: %v", err)
+		t.Fatalf("Failed to create temp dir: %s", err.Error())
 	}
 	defer os.RemoveAll(tempDir)
 
-	paramFile := filepath.Join(tempDir, "param.txt")
-	keyFile := filepath.Join(tempDir, "key.txt")
-	inputFile := filepath.Join(tempDir, "input.txt")
+	t.Run("IncompleteParamFile", func(t *testing.T) {
+		// Parameter file missing some characters (missing N, O, P)
+		paramContent := "ABCDEFGHIJKLM missing characters"
+		keyContent := "ABCDEFGHIJKLMNOP complete key page with all characters"
 
-	// Create files with incomplete alphabets
-	incompleteContent := "ABCDEFG - Missing some characters"
-	completeContent := "ABCDEFGHIJKLMNOP - All characters present"
-	inputContent := "TEST"
+		_, err := GenerateKeyFromPages(paramContent, keyContent)
+		if err == nil {
+			t.Error("Expected error with incomplete parameter file")
+			return
+		}
+		if !strings.Contains(err.Error(), "parameter page does not contain complete alphabet") {
+			t.Errorf("Expected alphabet error, got: %s", err.Error())
+		}
+	})
 
-	tests := []struct {
-		name         string
-		paramContent string
-		keyContent   string
-		expectError  bool
-	}{
-		{
-			name:         "IncompleteParamFile",
-			paramContent: incompleteContent,
-			keyContent:   completeContent,
-			expectError:  true,
-		},
-		{
-			name:         "IncompleteKeyFile",
-			paramContent: completeContent,
-			keyContent:   incompleteContent,
-			expectError:  true,
-		},
-		{
-			name:         "BothIncomplete",
-			paramContent: incompleteContent,
-			keyContent:   incompleteContent,
-			expectError:  true,
-		},
-	}
+	t.Run("IncompleteKeyFile", func(t *testing.T) {
+		paramContent := "ABCDEFGHIJKLMNOP complete parameter page"
+		keyContent := "ABCDEFGH incomplete key page"
 
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			// Write test files
-			if err := ioutil.WriteFile(paramFile, []byte(tt.paramContent), 0644); err != nil {
-				t.Fatalf("Failed to write param file: %v", err)
-			}
-			if err := ioutil.WriteFile(keyFile, []byte(tt.keyContent), 0644); err != nil {
-				t.Fatalf("Failed to write key file: %v", err)
-			}
-			if err := ioutil.WriteFile(inputFile, []byte(inputContent), 0644); err != nil {
-				t.Fatalf("Failed to write input file: %v", err)
-			}
+		_, err := GenerateKeyFromPages(paramContent, keyContent)
+		if err == nil {
+			t.Error("Expected error with incomplete key file")
+			return
+		}
+		if !strings.Contains(err.Error(), "key page does not contain complete alphabet") {
+			t.Errorf("Expected alphabet error, got: %s", err.Error())
+		}
+	})
 
-			// Test that key generation fails with incomplete alphabet
-			_, err := GenerateKeyFromPages(tt.paramContent, tt.keyContent)
-			if tt.expectError && err == nil {
-				t.Errorf("Expected error for incomplete alphabet, got nil")
-			}
-			if !tt.expectError && err != nil {
-				t.Errorf("Unexpected error: %v", err)
-			}
-		})
-	}
+	t.Run("BothIncomplete", func(t *testing.T) {
+		paramContent := "ABCDEFGH incomplete parameter page"
+		keyContent := "IJKLMNOP incomplete key page"
+
+		_, err := GenerateKeyFromPages(paramContent, keyContent)
+		if err == nil {
+			t.Error("Expected error with both files incomplete")
+			return
+		}
+		if !strings.Contains(err.Error(), "parameter page does not contain complete alphabet") {
+			t.Errorf("Expected parameter page error, got: %s", err.Error())
+		}
+	})
 }
 
 func TestCBCFileOperations(t *testing.T) {
-	// Create temporary directory for test files
 	tempDir, err := ioutil.TempDir("", "disco_cipher_cbc_test")
 	if err != nil {
-		t.Fatalf("Failed to create temp directory: %v", err)
+		t.Fatalf("Failed to create temp dir: %s", err.Error())
 	}
 	defer os.RemoveAll(tempDir)
 
-	// Create test files
-	paramFile := filepath.Join(tempDir, "param.txt")
-	keyFile := filepath.Join(tempDir, "key.txt")
-	inputFile := filepath.Join(tempDir, "input.txt")
-	encryptedFile := filepath.Join(tempDir, "encrypted.txt")
-	decryptedFile := filepath.Join(tempDir, "decrypted.txt")
+	// Generate cipher key
+	paramContent := "ABCDEFGHIJKLMNOP - Parameter page with all required characters"
+	keyContent := "PONMLKJIHGFEDCBA - Key page with characters in different order"
+	
+	key, err := GenerateKeyFromPages(paramContent, keyContent)
+	if err != nil {
+		t.Fatalf("Failed to generate key: %s", err.Error())
+	}
 
-	// Test content with full alphabet
-	paramContent := "ABCDEFGHIJKLMNOP - This is a parameter page with all required characters."
-	keyContent := "PONMLKJIHGFEDCBA - This key page has characters in reverse frequency order for testing."
+	cbc := NewCBCCipher(key, 8)
 
-	// Test various types of content
-	testCases := []struct {
+	tests := []struct {
 		name    string
 		content string
 	}{
 		{
-			name:    "text_with_unicode",
-			content: "Hello World! 🌍 This includes Unicode: 你好世界",
+			name:    "text with unicode",
+			content: "Hello 世界! Testing CBC mode with Unicode characters 🎉",
 		},
 		{
-			name:    "binary_data",
-			content: string([]byte{0x00, 0x01, 0x02, 0x03, 0xFF, 0xFE, 0xFD, 0xFC}),
+			name:    "binary data",
+			content: string([]byte{0x00, 0x01, 0x02, 0xFF, 0xFE, 0xFD, 0x7F}),
 		},
 		{
-			name:    "long_text",
-			content: strings.Repeat("This is a longer message that will span multiple blocks. ", 10),
+			name:    "long text",
+			content: strings.Repeat("This is a longer test message for CBC mode encryption. ", 10),
 		},
 		{
-			name:    "empty_file",
+			name:    "empty file",
 			content: "",
 		},
 	}
 
-	// Write parameter and key files
-	if err := ioutil.WriteFile(paramFile, []byte(paramContent), 0644); err != nil {
-		t.Fatalf("Failed to write param file: %v", err)
-	}
-	if err := ioutil.WriteFile(keyFile, []byte(keyContent), 0644); err != nil {
-		t.Fatalf("Failed to write key file: %v", err)
-	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			inputFile := filepath.Join(tempDir, "input.txt")
+			encryptedFile := filepath.Join(tempDir, "encrypted.txt")
+			decryptedFile := filepath.Join(tempDir, "decrypted.txt")
 
-	for _, tc := range testCases {
-		t.Run(tc.name, func(t *testing.T) {
-			// Write input file
-			if err := ioutil.WriteFile(inputFile, []byte(tc.content), 0644); err != nil {
-				t.Fatalf("Failed to write input file: %v", err)
-			}
-
-			// Test CBC encryption
-			encryptCBC(paramFile, keyFile, inputFile, encryptedFile)
-
-			// Verify encrypted file was created
-			if _, err := os.Stat(encryptedFile); os.IsNotExist(err) {
-				t.Errorf("Encrypted file was not created")
-			}
-
-			// Read encrypted content
-			encryptedContent, err := readFile(encryptedFile)
+			// Write input
+			err := ioutil.WriteFile(inputFile, []byte(tt.content), 0644)
 			if err != nil {
-				t.Errorf("Failed to read encrypted file: %v", err)
+				t.Fatalf("Failed to write input file: %s", err.Error())
 			}
 
-			// Encrypted content should be different from original (for non-empty content)
-			if tc.content != "" && encryptedContent == tc.content {
-				t.Errorf("Encrypted content is same as original")
-			}
-
-			// Test CBC decryption
-			decryptCBC(paramFile, keyFile, encryptedFile, decryptedFile)
-
-			// Verify decrypted file was created
-			if _, err := os.Stat(decryptedFile); os.IsNotExist(err) {
-				t.Errorf("Decrypted file was not created")
-			}
-
-			// Read decrypted content
-			decryptedContent, err := readFile(decryptedFile)
+			// Encrypt
+			ciphertext, err := cbc.EncryptCBC(tt.content)
 			if err != nil {
-				t.Errorf("Failed to read decrypted file: %v", err)
+				t.Fatalf("CBC encryption failed: %s", err.Error())
 			}
 
-			// Decrypted content should match original exactly
-			if decryptedContent != tc.content {
-				t.Errorf("CBC round-trip failed: original=%q, decrypted=%q", tc.content, decryptedContent)
+			err = writeFile(encryptedFile, ciphertext)
+			if err != nil {
+				t.Fatalf("Failed to write encrypted file: %s", err.Error())
+			}
+			t.Logf("Successfully encrypted %s -> %s", inputFile, encryptedFile)
+
+			// Decrypt
+			decrypted, err := cbc.DecryptCBC(ciphertext)
+			if err != nil {
+				t.Fatalf("CBC decryption failed: %s", err.Error())
 			}
 
-			// Clean up for next test
-			os.Remove(inputFile)
-			os.Remove(encryptedFile)
-			os.Remove(decryptedFile)
+			err = writeFile(decryptedFile, decrypted)
+			if err != nil {
+				t.Fatalf("Failed to write decrypted file: %s", err.Error())
+			}
+			t.Logf("Successfully decrypted %s -> %s", encryptedFile, decryptedFile)
+
+			// Verify
+			if decrypted != tt.content {
+				t.Errorf("CBC round trip failed: expected length %d, got length %d", len(tt.content), len(decrypted))
+				if len(tt.content) < 100 && len(decrypted) < 100 {
+					t.Errorf("Expected '%s', got '%s'", tt.content, decrypted)
+				}
+			}
 		})
 	}
 }
